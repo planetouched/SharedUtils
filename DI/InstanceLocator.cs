@@ -12,6 +12,27 @@ namespace SharedUtils.DI
         public static IInstanceLocatorContainer Global { get; private set; }
         public static IInstanceLocatorContainer Local { get; private set; }
 
+        public static void RemoveAllLocals(bool destroy = true)
+        {
+            Local = null;
+
+            if (destroy)
+            {
+                foreach (var container in _containers.Values)
+                {
+                    container.Destroy();
+                }
+                
+                foreach (var container in _namedContainers.Values)
+                {
+                    container.Destroy();
+                }
+            }
+            
+            _containers.Clear();
+            _namedContainers.Clear();
+        }
+        
         public static void RemoveGlobal(bool destroy = true)
         {
             if (destroy)
