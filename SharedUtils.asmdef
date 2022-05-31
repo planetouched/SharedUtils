@@ -1,0 +1,16 @@
+{
+    "name": "SharedUtils",
+    "rootNamespace": "",
+    "references": [
+        "Futures"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
