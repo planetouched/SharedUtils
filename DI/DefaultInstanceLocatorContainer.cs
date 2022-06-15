@@ -9,6 +9,9 @@ namespace SharedUtils.DI
         private readonly Dictionary<Type, object> _instances = new Dictionary<Type, object>();
         private readonly Dictionary<Type, Func<object>> _factories = new Dictionary<Type, Func<object>>();
         private bool _suspended;
+        private bool _destroyed;
+
+        public bool IsActive => !(_suspended || _destroyed);
 
         public T Add<T>() where T : class, new()
         {
@@ -16,7 +19,7 @@ namespace SharedUtils.DI
             {
                 throw new Exception("Type is already registered in factories");
             }
-            
+
             var obj = new T();
             _instances.Add(typeof(T), obj);
             return obj;
@@ -28,42 +31,70 @@ namespace SharedUtils.DI
             {
                 throw new Exception("Type is already registered in instances");
             }
-            
+
             _factories.Add(typeof(T), factory);
         }
 
         public void Add(object instance)
         {
             var type = instance.GetType();
-            
+
             if (_factories.ContainsKey(type))
             {
                 throw new Exception("Type is already registered in factories");
             }
-            
+
             _instances.Add(type, instance);
         }
 
         public T Get<T>()
         {
             var type = typeof(T);
-            
+
             if (_factories.ContainsKey(type))
             {
-                return (T)_factories[type]();
+                return (T) _factories[type]();
             }
 
-            return (T)_instances[type];
+            return (T) _instances[type];
         }
 
-        public bool Contains<T>()
+        public void Remove<T>(bool destroy = true) where T : class
+        {
+            var type = typeof(T);
+            if (_instances.ContainsKey(type))
+            {
+                if (destroy)
+                {
+                    if (_instances[type] is IDestroyable destroyable)
+                    {
+                        destroyable.Destroy();
+                    }
+                }
+
+                _instances.Remove(type);
+            }
+            else if (_factories.ContainsKey(type))
+            {
+                _factories.Remove(type);
+            }
+        }
+
+        public bool Contains<T>() where T : class
         {
             var type = typeof(T);
             return _factories.ContainsKey(type) || _instances.ContainsKey(type);
         }
 
-        public virtual IEnumerable<object> Destroy()
+        public IEnumerable<object> Destroy()
         {
+            if (_destroyed)
+            {
+                yield break; 
+            }
+            
+            _destroyed = true;
+            
             foreach (var instance in _instances.Values)
             {
                 if (instance is IDestroyable destroyable)
@@ -73,20 +104,20 @@ namespace SharedUtils.DI
 
                 yield return instance;
             }
-            
+
             _instances.Clear();
             _factories.Clear();
         }
 
-        public virtual IEnumerable<object> Suspend()
+        public IEnumerable<object> Suspend()
         {
             if (_suspended)
             {
                 yield break;
             }
-            
+
             _suspended = true;
-            
+
             foreach (var instance in _instances.Values)
             {
                 if (instance is ISuspendable suspendable)
@@ -98,7 +129,7 @@ namespace SharedUtils.DI
             }
         }
 
-        public virtual IEnumerable<object> Resume()
+        public IEnumerable<object> Resume()
         {
             if (!_suspended)
             {
@@ -114,7 +145,7 @@ namespace SharedUtils.DI
 
                 yield return instance;
             }
-            
+
             _suspended = false;
         }
     }

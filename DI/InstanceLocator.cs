@@ -8,14 +8,10 @@ namespace SharedUtils.DI
     {
         private static readonly Dictionary<Type, IInstanceLocatorContainer> _containers = new Dictionary<Type, IInstanceLocatorContainer>();
         private static readonly Dictionary<string, IInstanceLocatorContainer> _namedContainers = new Dictionary<string, IInstanceLocatorContainer>();
-
         public static IInstanceLocatorContainer Global { get; private set; }
-        public static IInstanceLocatorContainer Local { get; private set; }
 
         public static void RemoveAllLocals(bool destroy = true)
         {
-            Local = null;
-
             if (destroy)
             {
                 foreach (var container in _containers.Values)
@@ -49,6 +45,7 @@ namespace SharedUtils.DI
             Global = container;
         }
 
+        #region manage
         public static void Add(IInstanceLocatorContainer container)
         {
             _containers.Add(container.GetType(), container);
@@ -66,6 +63,8 @@ namespace SharedUtils.DI
 
         public static void Remove<T>(bool destroy = true) where T : IInstanceLocatorContainer
         {
+            if (!Contains<T>()) return;
+            
             var type = typeof(T);
             var c = _containers[type];
 
@@ -75,13 +74,8 @@ namespace SharedUtils.DI
             }
 
             _containers.Remove(type);
-
-            if (Local == c)
-            {
-                Local = null;
-            }
         }
-
+        
         public static void Add(string id, IInstanceLocatorContainer container)
         {
             _namedContainers.Add(id, container);
@@ -99,6 +93,8 @@ namespace SharedUtils.DI
 
         public static void Remove(string id, bool destroy = true)
         {
+            if (!Contains(id)) return;
+            
             var c = _namedContainers[id];
 
             if (destroy)
@@ -107,43 +103,53 @@ namespace SharedUtils.DI
             }
 
             _namedContainers.Remove(id);
-
-            if (Local == c)
-            {
-                Local = null;
-            }
         }
+        #endregion
 
-        public static void Switch<T>()
+        #region suspend
+        public static void Suspend<T>()
         {
-            Local?.Suspend();
-            Local = _containers[typeof(T)];
-            Local.Resume();
+            _containers[typeof(T)].Suspend();
         }
 
-        public static void Switch(string id)
+        public static void Suspend(string id)
         {
-            Local?.Suspend();
-            Local = _namedContainers[id];
-            Local.Resume();
+            _namedContainers[id].Suspend();
+        }
+        
+        public static void Resume<T>()
+        {
+            _containers[typeof(T)].Resume();
         }
 
-        public static bool InstanceContains<T>()
+        public static void Resume(string id)
         {
-            if (Global != null && Global.Contains<T>())
+            _namedContainers[id].Resume();
+        }
+        #endregion
+
+        private static T ResolveInner<T>() where T : class
+        {
+            foreach (var container in _containers.Values)
             {
-                return true;
+                if (container.IsActive && container.Contains<T>())
+                {
+                    return container.Get<T>();
+                }
+            }
+                
+            foreach (var container in _namedContainers.Values)
+            {
+                if (container.IsActive && container.Contains<T>())
+                {
+                    return container.Get<T>();
+                }
             }
 
-            if (Local != null && Local.Contains<T>())
-            {
-                return true;
-            }
-
-            return false;
+            return null;
         }
-
-        public static T GetInstance<T>(bool searchGloballyFirst = true)
+        
+        public static T Resolve<T>(bool searchGloballyFirst = true) where T : class
         {
             if (searchGloballyFirst)
             {
@@ -152,25 +158,22 @@ namespace SharedUtils.DI
                     return Global.Get<T>();
                 }
 
-                if (Local != null && Local.Contains<T>())
-                {
-                    return Local.Get<T>();
-                }
+                return ResolveInner<T>();
             }
-            else
-            {
-                if (Local != null && Local.Contains<T>())
-                {
-                    return Local.Get<T>();
-                }
+            
+            var instance = ResolveInner<T>();
                 
-                if (Global != null && Global.Contains<T>())
-                {
-                    return Global.Get<T>();
-                }
+            if (instance != null)
+            {
+                return instance;
+            }
+                
+            if (Global != null && Global.Contains<T>())
+            {
+                return Global.Get<T>();
             }
 
-            throw new Exception($"Type: {typeof(T)} not found");
+            return null;
         }
     }
 }
