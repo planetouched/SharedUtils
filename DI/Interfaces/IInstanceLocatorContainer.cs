@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 
 namespace SharedUtils.DI.Interfaces
 {
@@ -12,8 +11,8 @@ namespace SharedUtils.DI.Interfaces
         T Get<T>();
         void Remove<T>(bool destroy = true) where T : class;
         bool Contains<T>() where T : class;
-        IEnumerable<object> Destroy();
-        IEnumerable<object> Suspend();
-        IEnumerable<object> Resume();
+        object[] Destroy();
+        object[] Suspend();
+        object[] Resume();
     }
 }

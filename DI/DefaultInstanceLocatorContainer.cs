@@ -86,67 +86,75 @@ namespace SharedUtils.DI
             return _factories.ContainsKey(type) || _instances.ContainsKey(type);
         }
 
-        public IEnumerable<object> Destroy()
+        public object[] Destroy()
         {
             if (_destroyed)
             {
-                yield break; 
+                return Array.Empty<object>(); 
             }
             
             _destroyed = true;
+
+            var list = new List<object>();
             
             foreach (var instance in _instances.Values)
             {
                 if (instance is IDestroyable destroyable)
                 {
                     destroyable.Destroy();
+                    list.Add(destroyable);
                 }
-
-                yield return instance;
             }
 
             _instances.Clear();
             _factories.Clear();
+
+            return list.ToArray();
         }
 
-        public IEnumerable<object> Suspend()
+        public object[] Suspend()
         {
             if (_suspended)
             {
-                yield break;
+                return Array.Empty<object>();
             }
 
             _suspended = true;
 
+            var list = new List<object>();
+            
             foreach (var instance in _instances.Values)
             {
                 if (instance is ISuspendable suspendable)
                 {
                     suspendable.Suspend();
+                    list.Add(suspendable);
                 }
-
-                yield return instance;
             }
+            
+            return list.ToArray();
         }
 
-        public IEnumerable<object> Resume()
+        public object[] Resume()
         {
             if (!_suspended)
             {
-                yield break;
+                return Array.Empty<object>();
             }
 
+            var list = new List<object>();
+            
             foreach (var instance in _instances.Values)
             {
                 if (instance is IResumable resumable)
                 {
                     resumable.Resume();
+                    list.Add(resumable);
                 }
-
-                yield return instance;
             }
 
             _suspended = false;
+            return list.ToArray();
         }
     }
 }
