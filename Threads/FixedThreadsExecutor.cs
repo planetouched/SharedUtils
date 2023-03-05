@@ -75,14 +75,24 @@ namespace SharedUtils.Threads
             return GetThread().Execute(future);
         }
 
-        public IFuture Execute(Action action)
+        public IFuture Execute(Action<object> action, object state)
         {
-            return GetThread().Execute(action);
+            return GetThread().Execute<object>(action, state);
         }
 
-        public IFuture Execute<T>(Func<T> func)
+        public IFuture Execute<TParam>(Action<TParam> action, TParam state)
         {
-            return GetThread().Execute(func);
+            return GetThread().Execute(action, state);
+        }
+
+        public IFuture Execute<TRet>(Func<object, TRet> func, object state)
+        {
+            return GetThread().Execute<object, TRet>(func, state);
+        }
+
+        public IFuture Execute<TParam, TRet>(Func<TParam, TRet> func, TParam state)
+        {
+            return GetThread().Execute(func, state);
         }
 
         public void Join()

@@ -78,14 +78,19 @@ namespace SharedUtils.Threads
             return future;
         }
 
-        public IFuture Execute(Action action)
+        public IFuture Execute(Action<object> action, object state)
+        {
+            return Execute<object>(action, state);
+        }
+        
+        public IFuture Execute<TParam>(Action<TParam> action, TParam state)
         {
             if (_shutdown)
             {
                 throw new Exception("executor is shutdown");
             }
 
-            var future = new FutureTask(action);
+            var future = new FutureTask<TParam>(action, state);
             Interlocked.Increment(ref _taskCount);
             _tasks.Enqueue(future);
             _manualResetEvent.Set();
@@ -93,14 +98,19 @@ namespace SharedUtils.Threads
             return future;
         }
 
-        public IFuture Execute<T>(Func<T> func)
+        public IFuture Execute<TRet>(Func<object, TRet> func, object state)
+        {
+            return Execute<object, TRet>(func, state);
+        }
+        
+        public IFuture Execute<TParam, TRet>(Func<TParam, TRet> func, TParam state)
         {
             if (_shutdown)
             {
                 throw new Exception("executor is shutdown");
             }
 
-            var future = new FutureTask<T>(func);
+            var future = new FutureTask<TParam, TRet>(func, state);
             Interlocked.Increment(ref _taskCount);
             _tasks.Enqueue(future);
             _manualResetEvent.Set();
