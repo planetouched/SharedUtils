@@ -8,13 +8,13 @@ namespace SharedUtils.Threads
 {
     public class SingleThreadExecutor : IExecutor
     {
-        public int TaskCount => _taskCount;
-        
-        private readonly ConcurrentQueue<IFuture> _tasks = new ConcurrentQueue<IFuture>();
-        private readonly ManualResetEvent _manualResetEvent = new ManualResetEvent(false);
-        private volatile bool _shutdown;
+        public bool Alive => !_lock;
+        public int TaskCount => _tasks.Count;
+        private readonly BlockingCollection<IFuture> _tasks = new();
+        private readonly CancellationTokenSource _source = new();        
         private readonly Thread _thread;
-        private volatile int _taskCount;
+        private volatile bool _lock;
+        private readonly object _syncRoot = new();
 
         public SingleThreadExecutor(ThreadPriority threadPriority = ThreadPriority.Normal)
         {
@@ -31,50 +31,48 @@ namespace SharedUtils.Threads
 
         private void Work()
         {
-            var spinWait = new SpinWait();
-            
-            while (!_shutdown)
+            while (true)
             {
-                _manualResetEvent.WaitOne();
-                _manualResetEvent.Reset();
-                
-                while (!_tasks.IsEmpty)
+                try
                 {
-                    IFuture future;
-
-                    for (;;)
-                    {
-                        if (_tasks.TryDequeue(out future))
-                        {
-                            break;
-                        }
-                        
-                        spinWait.SpinOnce();
-                    }
-
-                    future.Run();
-                    Interlocked.Decrement(ref _taskCount);
+                    var task = _tasks.Take(_source.Token);
+                    task.Run();
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
                 }
             }
         }
 
         public void Shutdown()
         {
-            _shutdown = true;
-            _manualResetEvent.Set();
+            lock (_syncRoot)
+            {
+                if (_lock)
+                {
+                    return;
+                }
+
+                _lock = true;
+                _source.Cancel(false);
+                _thread.Join();
+                
+                Clean();
+            }
+        }
+
+        private void Clean()
+        {
+            while (_tasks.TryTake(out var f))
+            {
+                f.Cancel();
+            }
         }
 
         public T Execute<T>(T future) where T : IFuture
         {
-            if (_shutdown)
-            {
-                throw new Exception("executor is shutdown");
-            }
-
-            Interlocked.Increment(ref _taskCount);
-            _tasks.Enqueue(future);
-            _manualResetEvent.Set();
-            
+            _tasks.Add(future);
             return future;
         }
 
@@ -85,16 +83,8 @@ namespace SharedUtils.Threads
         
         public IFuture Execute<TParam>(Action<TParam> action, TParam state)
         {
-            if (_shutdown)
-            {
-                throw new Exception("executor is shutdown");
-            }
-
             var future = new FutureTask<TParam>(action, state);
-            Interlocked.Increment(ref _taskCount);
-            _tasks.Enqueue(future);
-            _manualResetEvent.Set();
-            
+            _tasks.Add(future);
             return future;
         }
 
@@ -105,16 +95,8 @@ namespace SharedUtils.Threads
         
         public IFuture Execute<TParam, TRet>(Func<TParam, TRet> func, TParam state)
         {
-            if (_shutdown)
-            {
-                throw new Exception("executor is shutdown");
-            }
-
             var future = new FutureTask<TParam, TRet>(func, state);
-            Interlocked.Increment(ref _taskCount);
-            _tasks.Enqueue(future);
-            _manualResetEvent.Set();
-
+            _tasks.Add(future);
             return future;
         }
 
