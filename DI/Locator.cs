@@ -4,13 +4,12 @@ using SharedUtils.DI.Interfaces;
 
 namespace SharedUtils.DI
 {
-    public static class InstanceLocator
+    public static class Locator
     {
-        private static readonly Dictionary<Type, IInstanceLocatorContainer> _containers = new Dictionary<Type, IInstanceLocatorContainer>();
-        private static readonly Dictionary<string, IInstanceLocatorContainer> _namedContainers = new Dictionary<string, IInstanceLocatorContainer>();
-        public static IInstanceLocatorContainer Global { get; private set; }
+        private static readonly Dictionary<Type, ILocatorContainer> _containers = new ();
+        private static readonly Dictionary<string, ILocatorContainer> _namedContainers = new();
 
-        public static void RemoveAllLocals(bool destroy = true)
+        public static void UnregisterAll(bool destroy = true)
         {
             if (destroy)
             {
@@ -28,40 +27,24 @@ namespace SharedUtils.DI
             _containers.Clear();
             _namedContainers.Clear();
         }
-        
-        public static void RemoveGlobal(bool destroy = true)
-        {
-            if (destroy)
-            {
-                Global?.Destroy();
-            }
-
-            Global = null;
-        }
-
-        public static void SetGlobal(IInstanceLocatorContainer container, bool destroyPrevious = true)
-        {
-            RemoveGlobal(destroyPrevious);
-            Global = container;
-        }
 
         #region manage
-        public static void Add(IInstanceLocatorContainer container)
+        public static void Register(ILocatorContainer container)
         {
             _containers.Add(container.GetType(), container);
         }
 
-        public static bool Contains<T>() where T : IInstanceLocatorContainer
+        public static bool Contains<T>() where T : ILocatorContainer
         {
             return _containers.ContainsKey(typeof(T));
         }
 
-        public static T Get<T>() where T : IInstanceLocatorContainer
+        public static T Get<T>() where T : ILocatorContainer
         {
             return (T) _containers[typeof(T)];
         }
 
-        public static void Remove<T>(bool destroy = true) where T : IInstanceLocatorContainer
+        public static void Unregister<T>(bool destroy = true) where T : ILocatorContainer
         {
             if (!Contains<T>()) return;
             
@@ -76,7 +59,7 @@ namespace SharedUtils.DI
             _containers.Remove(type);
         }
         
-        public static void Add(string id, IInstanceLocatorContainer container)
+        public static void Register(string id, ILocatorContainer container)
         {
             _namedContainers.Add(id, container);
         }
@@ -86,12 +69,12 @@ namespace SharedUtils.DI
             return _namedContainers.ContainsKey(id);
         }
 
-        public static IInstanceLocatorContainer Get(string id)
+        public static ILocatorContainer Get(string id)
         {
             return _namedContainers[id];
         }
 
-        public static void Remove(string id, bool destroy = true)
+        public static void Unregister(string id, bool destroy = true)
         {
             if (!Contains(id)) return;
             
@@ -149,28 +132,13 @@ namespace SharedUtils.DI
             return null;
         }
         
-        public static T Resolve<T>(bool searchGloballyFirst = true) where T : class
+        public static T Resolve<T>() where T : class
         {
-            if (searchGloballyFirst)
-            {
-                if (Global != null && Global.Contains<T>())
-                {
-                    return Global.Get<T>();
-                }
-
-                return ResolveInner<T>();
-            }
-            
             var instance = ResolveInner<T>();
                 
             if (instance != null)
             {
                 return instance;
-            }
-                
-            if (Global != null && Global.Contains<T>())
-            {
-                return Global.Get<T>();
             }
 
             return null;

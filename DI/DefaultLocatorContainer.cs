@@ -4,16 +4,16 @@ using SharedUtils.DI.Interfaces;
 
 namespace SharedUtils.DI
 {
-    public class DefaultInstanceLocatorContainer : IInstanceLocatorContainer
+    public class DefaultLocatorContainer : ILocatorContainer
     {
-        private readonly Dictionary<Type, object> _instances = new Dictionary<Type, object>();
-        private readonly Dictionary<Type, Func<object>> _factories = new Dictionary<Type, Func<object>>();
+        private readonly Dictionary<Type, object> _instances = new();
+        private readonly Dictionary<Type, Func<object>> _factories = new();
         private bool _suspended;
         private bool _destroyed;
 
         public bool IsActive => !(_suspended || _destroyed);
 
-        public T Add<T>() where T : class, new()
+        public T Register<T>() where T : class, new()
         {
             if (_factories.ContainsKey(typeof(T)))
             {
@@ -25,7 +25,7 @@ namespace SharedUtils.DI
             return obj;
         }
 
-        public void Add<T>(Func<object> factory) where T : class
+        public void Register<T>(Func<object> factory) where T : class
         {
             if (_instances.ContainsKey(typeof(T)))
             {
@@ -35,7 +35,7 @@ namespace SharedUtils.DI
             _factories.Add(typeof(T), factory);
         }
 
-        public void Add(object instance)
+        public void Register(object instance)
         {
             var type = instance.GetType();
 
@@ -51,15 +51,15 @@ namespace SharedUtils.DI
         {
             var type = typeof(T);
 
-            if (_factories.ContainsKey(type))
+            if (_factories.TryGetValue(type, out var factory))
             {
-                return (T) _factories[type]();
+                return (T) factory();
             }
 
             return (T) _instances[type];
         }
 
-        public void Remove<T>(bool destroy = true) where T : class
+        public void Unregister<T>(bool destroy = true) where T : class
         {
             var type = typeof(T);
             if (_instances.ContainsKey(type))
