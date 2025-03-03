@@ -4,20 +4,16 @@ using SharedUtils.DI.Interfaces;
 
 namespace SharedUtils.DI
 {
-    public class DefaultLocatorContainer : ILocatorContainer
+    public class DefaultContainer : ILocatorContainer
     {
         private readonly Dictionary<Type, object> _instances = new();
-        private readonly Dictionary<Type, Func<object>> _factories = new();
-        private bool _suspended;
-        private bool _destroyed;
-
-        public bool IsActive => !(_suspended || _destroyed);
+        private readonly Dictionary<Type, object> _factories = new();
 
         public T Register<T>() where T : class, new()
         {
             if (_factories.ContainsKey(typeof(T)))
             {
-                throw new Exception("Type is already registered in factories");
+                throw new Exception("Type has already registered in factories");
             }
 
             var obj = new T();
@@ -25,11 +21,11 @@ namespace SharedUtils.DI
             return obj;
         }
 
-        public void Register<T>(Func<object> factory) where T : class
+        public void Register<T>(Func<T> factory) where T : class
         {
             if (_instances.ContainsKey(typeof(T)))
             {
-                throw new Exception("Type is already registered in instances");
+                throw new Exception("Type has already registered in instances");
             }
 
             _factories.Add(typeof(T), factory);
@@ -41,7 +37,7 @@ namespace SharedUtils.DI
 
             if (_factories.ContainsKey(type))
             {
-                throw new Exception("Type is already registered in factories");
+                throw new Exception("Type has already registered in factories");
             }
 
             _instances.Add(type, instance);
@@ -51,12 +47,17 @@ namespace SharedUtils.DI
         {
             var type = typeof(T);
 
+            if (_instances.TryGetValue(type, out var instance))
+            {
+                return (T)instance;
+            }
+            
             if (_factories.TryGetValue(type, out var factory))
             {
-                return (T) factory();
+                return ((Func<T>)factory)();
             }
 
-            return (T) _instances[type];
+            throw new Exception("Type not registered");
         }
 
         public void Unregister<T>(bool destroy = true) where T : class
@@ -86,75 +87,18 @@ namespace SharedUtils.DI
             return _factories.ContainsKey(type) || _instances.ContainsKey(type);
         }
 
-        public object[] Destroy()
+        public void Destroy()
         {
-            if (_destroyed)
-            {
-                return Array.Empty<object>(); 
-            }
-            
-            _destroyed = true;
-
-            var list = new List<object>();
-            
             foreach (var instance in _instances.Values)
             {
                 if (instance is IDestroyable destroyable)
                 {
                     destroyable.Destroy();
-                    list.Add(destroyable);
                 }
             }
 
             _instances.Clear();
             _factories.Clear();
-
-            return list.ToArray();
-        }
-
-        public object[] Suspend()
-        {
-            if (_suspended)
-            {
-                return Array.Empty<object>();
-            }
-
-            _suspended = true;
-
-            var list = new List<object>();
-            
-            foreach (var instance in _instances.Values)
-            {
-                if (instance is ISuspendable suspendable)
-                {
-                    suspendable.Suspend();
-                    list.Add(suspendable);
-                }
-            }
-            
-            return list.ToArray();
-        }
-
-        public object[] Resume()
-        {
-            if (!_suspended)
-            {
-                return Array.Empty<object>();
-            }
-
-            var list = new List<object>();
-            
-            foreach (var instance in _instances.Values)
-            {
-                if (instance is IResumable resumable)
-                {
-                    resumable.Resume();
-                    list.Add(resumable);
-                }
-            }
-
-            _suspended = false;
-            return list.ToArray();
         }
     }
 }
