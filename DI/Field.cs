@@ -3,10 +3,18 @@
     public class Field<T> where T : class
     {
         private T _value;
+        private readonly bool _cached;
 
-        public T Get()
+        public T Value => Get();
+
+        public Field(bool cached)
         {
-            if (_value == null)
+            _cached = cached;
+        }
+        
+        private T Get()
+        {
+            if (!_cached || _value == null)
             {
                 _value = Locator.Resolve<T>();
             }
