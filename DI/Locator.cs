@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using SharedUtils.DI.Interfaces;
 
 namespace SharedUtils.DI
@@ -55,13 +54,19 @@ namespace SharedUtils.DI
         
         #endregion
 
+        public static void Resolve<T>(ref T pointer) where T : class
+        {
+            pointer = Resolve<T>();
+        }
+        
         public static T Resolve<T>() where T : class
         {
             foreach (var container in _containers.Values)
             {
-                if (container.Contains<T>())
+                var value = container.Find<T>();
+                if (value != null)
                 {
-                    return container.Get<T>();
+                    return value;
                 }
             }
 

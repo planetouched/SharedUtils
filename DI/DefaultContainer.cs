@@ -43,7 +43,7 @@ namespace SharedUtils.DI
             _instances.Add(type, instance);
         }
 
-        public T Get<T>()
+        public T Find<T>() where T : class
         {
             var type = typeof(T);
 
@@ -57,7 +57,7 @@ namespace SharedUtils.DI
                 return ((Func<T>)factory)();
             }
 
-            throw new Exception("Type not registered");
+            return null;
         }
 
         public void Unregister<T>(bool destroy = true) where T : class
