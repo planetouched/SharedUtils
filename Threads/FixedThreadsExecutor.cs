@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Threading;
 using FuturesV2._Base;
 
@@ -7,7 +6,7 @@ namespace SharedUtils.Threads
 {
     public class FixedThreadsExecutor : IExecutor
     {
-        private readonly List<IExecutor> _threads = new List<IExecutor>();
+        private readonly List<IExecutor> _threads = new();
 
         public int TaskCount
         {
@@ -73,26 +72,6 @@ namespace SharedUtils.Threads
         public T Execute<T>(T future) where T : IFuture
         {
             return GetThread().Execute(future);
-        }
-
-        public IFuture Execute(Action<object> action, object state)
-        {
-            return GetThread().Execute<object>(action, state);
-        }
-
-        public IFuture Execute<TParam>(Action<TParam> action, TParam state)
-        {
-            return GetThread().Execute(action, state);
-        }
-
-        public IFuture Execute<TRet>(Func<object, TRet> func, object state)
-        {
-            return GetThread().Execute<object, TRet>(func, state);
-        }
-
-        public IFuture Execute<TParam, TRet>(Func<TParam, TRet> func, TParam state)
-        {
-            return GetThread().Execute(func, state);
         }
 
         public void Join()

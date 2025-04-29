@@ -76,30 +76,6 @@ namespace SharedUtils.Threads
             return future;
         }
 
-        public IFuture Execute(Action<object> action, object state)
-        {
-            return Execute<object>(action, state);
-        }
-        
-        public IFuture Execute<TParam>(Action<TParam> action, TParam state)
-        {
-            var future = new FutureTask<TParam>(action, state);
-            _tasks.Add(future);
-            return future;
-        }
-
-        public IFuture Execute<TRet>(Func<object, TRet> func, object state)
-        {
-            return Execute<object, TRet>(func, state);
-        }
-        
-        public IFuture Execute<TParam, TRet>(Func<TParam, TRet> func, TParam state)
-        {
-            var future = new FutureTask<TParam, TRet>(func, state);
-            _tasks.Add(future);
-            return future;
-        }
-
         public void Join()
         {
             _thread.Join();
